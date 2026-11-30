@@ -54,6 +54,12 @@ import {
   type PluginAppSetup,
   type ExperimentalClipboardContent,
   type ExperimentalSaveFileOutcome,
+  type ExperimentalNativeShell,
+  type ExperimentalNativeShellCapability,
+  type ExperimentalNativeShellHapticKind,
+  type ExperimentalNativeShellSafeArea,
+  type ExperimentalNativeShellSharePayload,
+  type ExperimentalNativeShellShareOutcome,
   type PluginCodeThemeState,
   type PluginContentScriptDisposer,
   type PluginContentScriptRegistration,
@@ -181,6 +187,7 @@ import {
   type JsonValue,
 } from "@get-bb/plugin-sdk";
 import { matchesAppShortcutKey } from "@bb/domain";
+import { HAPTIC_KINDS, parseBridgeSharePayload } from "@bb/mobile-bridge";
 import {
   assertTestMessageSeq,
   assertTestSettingsTarget,
@@ -648,12 +655,17 @@ function TestThreadRowMetadata({
 
 function SlotLifecycleGuard({
   children,
+  onMount,
   onUnmount,
 }: {
   children: ReactNode;
+  onMount: () => void;
   onUnmount: () => void;
 }) {
-  useEffect(() => () => onUnmount(), [onUnmount]);
+  useEffect(() => {
+    onMount();
+    return () => onUnmount();
+  }, [onMount, onUnmount]);
   return children;
 }
 
@@ -1910,6 +1922,121 @@ function captureClipboardWrites(
   return writes;
 }
 
+/**
+ * The fake bb mobile app `experimental_getNativeShell()` reports. Omitted
+ * capabilities default to all three; `share` defaults to resolving `shared`.
+ */
+export interface TestNativeShellOptions {
+  platform?: "ios" | "android";
+  appVersion?: string;
+  capabilities?: readonly ExperimentalNativeShellCapability[];
+  safeArea?: ExperimentalNativeShellSafeArea;
+  share?: (
+    payload: ExperimentalNativeShellSharePayload,
+  ) => Promise<ExperimentalNativeShellShareOutcome>;
+}
+
+interface TestNativeShellLog {
+  haptics: ExperimentalNativeShellHapticKind[];
+  shares: ExperimentalNativeShellSharePayload[];
+  setSafeArea(insets: ExperimentalNativeShellSafeArea): void;
+  claim(): void;
+  release(): void;
+}
+
+interface TestNativeShellState {
+  shell: ExperimentalNativeShell;
+  capabilities: ReadonlySet<ExperimentalNativeShellCapability>;
+  safeArea: ExperimentalNativeShellSafeArea;
+}
+
+const TEST_HAPTIC_KINDS: ReadonlySet<string> = new Set(HAPTIC_KINDS);
+
+let activeNativeShell: TestNativeShellState | null = null;
+const nativeShellListeners = new Set<() => void>();
+
+function setActiveNativeShell(state: TestNativeShellState | null): void {
+  activeNativeShell = state;
+  for (const listener of nativeShellListeners) listener();
+}
+
+function captureNativeShell(
+  options: TestNativeShellOptions | undefined,
+): TestNativeShellLog {
+  const haptics: ExperimentalNativeShellHapticKind[] = [];
+  const shares: ExperimentalNativeShellSharePayload[] = [];
+  if (options === undefined) {
+    setActiveNativeShell(null);
+    return {
+      haptics,
+      shares,
+      setSafeArea() {
+        throw new Error(
+          "experimental_setNativeShellSafeArea needs the experimental_nativeShell render option",
+        );
+      },
+      claim() {},
+      release() {},
+    };
+  }
+  const capabilities = new Set<ExperimentalNativeShellCapability>(
+    options.capabilities ?? ["haptic", "share", "safe-area"],
+  );
+  const shell: ExperimentalNativeShell = {
+    platform: options.platform ?? "ios",
+    appVersion: options.appVersion ?? "1.0.0",
+    has: (capability) => capabilities.has(capability),
+    haptic(kind) {
+      if (capabilities.has("haptic") && TEST_HAPTIC_KINDS.has(kind)) {
+        haptics.push(kind);
+      }
+    },
+    async share(payload) {
+      if (!capabilities.has("share")) return "unavailable";
+      const parsed = parseBridgeSharePayload(payload);
+      if (parsed === null) return "failed";
+      shares.push(parsed);
+      return options.share === undefined ? "shared" : options.share(parsed);
+    },
+    safeArea: () => ({ ...state.safeArea }),
+  };
+  let state: TestNativeShellState = {
+    shell,
+    capabilities,
+    safeArea: {
+      ...(options.safeArea ?? { top: 0, right: 0, bottom: 0, left: 0 }),
+    },
+  };
+  setActiveNativeShell(state);
+  return {
+    haptics,
+    shares,
+    setSafeArea(insets) {
+      state = { ...state, safeArea: { ...insets } };
+      if (activeNativeShell?.shell === shell) setActiveNativeShell(state);
+    },
+    claim() {
+      if (activeNativeShell !== state) setActiveNativeShell(state);
+    },
+    release() {
+      if (activeNativeShell?.shell === shell) setActiveNativeShell(null);
+    },
+  };
+}
+
+function subscribeTestNativeShell(listener: () => void): () => void {
+  nativeShellListeners.add(listener);
+  return () => {
+    nativeShellListeners.delete(listener);
+  };
+}
+
+function readTestNativeShellSafeArea(): ExperimentalNativeShellSafeArea | null {
+  return activeNativeShell?.capabilities.has("safe-area") === true
+    ? activeNativeShell.safeArea
+    : null;
+}
+
 function captureErrorToasts(): TestErrorToast[] {
   const toasts: TestErrorToast[] = [];
   activeErrorToasts = toasts;
@@ -2240,6 +2367,16 @@ const testPluginSdkApp = {
   },
   experimental_saveFile(): Promise<ExperimentalSaveFileOutcome> {
     return Promise.resolve("started");
+  },
+  experimental_getNativeShell(): ExperimentalNativeShell | null {
+    return activeNativeShell?.shell ?? null;
+  },
+  experimental_useNativeShellSafeArea(): ExperimentalNativeShellSafeArea | null {
+    return useSyncExternalStore(
+      subscribeTestNativeShell,
+      readTestNativeShellSafeArea,
+      readTestNativeShellSafeArea,
+    );
   },
   experimental_useSidebarThreadActions(): PluginSidebarThreadActions {
     return useSlotEnv("experimental_useSidebarThreadActions").sidebarActions;
@@ -2597,6 +2734,12 @@ export interface ContentScriptTestMountOptions {
    * succeeds.
    */
   experimental_copyToClipboard?: TestClipboard;
+  /**
+   * The bb mobile app `experimental_getNativeShell()` reports until these
+   * content scripts are disposed, or another mount or `renderSlot` replaces
+   * it. Omitted → not in the app (null).
+   */
+  experimental_nativeShell?: TestNativeShellOptions;
 }
 
 export interface ContentScriptThreadRowStatusCall {
@@ -2615,6 +2758,10 @@ export interface MountedPluginContentScripts {
     readonly experimental_clipboardWrites: readonly ExperimentalClipboardContent[];
     /** Every `experimental_showErrorToast()` call, in order. */
     readonly experimental_errorToasts: readonly TestErrorToast[];
+    /** Every haptic the fake native shell played, in order. */
+    readonly experimental_nativeShellHaptics: readonly ExperimentalNativeShellHapticKind[];
+    /** Every payload the fake native shell's share sheet received, in order. */
+    readonly experimental_nativeShellShares: readonly ExperimentalNativeShellSharePayload[];
   };
   lifecycle: {
     /** Abort, then run returned cleanup functions once in reverse order. */
@@ -2643,6 +2790,7 @@ export async function mountPluginContentScripts(
     options.experimental_copyToClipboard,
   );
   const experimental_errorToasts = captureErrorToasts();
+  const nativeShellLog = captureNativeShell(options.experimental_nativeShell);
   let disposed = false;
   const setThreadRowStatus = (threadId: unknown, status: unknown): void => {
     if (controller.signal.aborted) return;
@@ -2685,6 +2833,7 @@ export async function mountPluginContentScripts(
       }
     }
     threadRowStatuses.clear();
+    nativeShellLog.release();
   };
 
   try {
@@ -2730,6 +2879,8 @@ export async function mountPluginContentScripts(
       },
       experimental_clipboardWrites,
       experimental_errorToasts,
+      experimental_nativeShellHaptics: nativeShellLog.haptics,
+      experimental_nativeShellShares: nativeShellLog.shares,
     },
     lifecycle: { dispose },
   };
@@ -2817,6 +2968,14 @@ export interface RenderSlotOptions<
    * scripts. Omitted → every write succeeds.
    */
   experimental_copyToClipboard?: TestClipboard;
+  /**
+   * The bb mobile app `experimental_getNativeShell()` and
+   * `experimental_useNativeShellSafeArea()` report. It is global: the most
+   * recently rendered slot or mounted content scripts own it until they
+   * unmount. Omitted → not in the app (both return null). Without the
+   * `safe-area` capability the hook returns null.
+   */
+  experimental_nativeShell?: TestNativeShellOptions;
   branchesState?: Partial<BranchesState>;
   /** Checkout facts `experimental_useCheckoutState()` reports. */
   checkoutState?: Partial<CheckoutState>;
@@ -3003,6 +3162,14 @@ export interface RenderedSlotBehaviorDrivers {
   setComposerText(text: string): Promise<void>;
   /** Replace the scope snapshots returned by composer hooks, wrapped in act. */
   setComposerScope(scope: PluginComposerScope): Promise<void>;
+  /**
+   * Fire the native shell's `safe-area` event with new insets, as rotation
+   * does, wrapped in act. Throws without the `experimental_nativeShell`
+   * render option.
+   */
+  experimental_setNativeShellSafeArea(
+    insets: ExperimentalNativeShellSafeArea,
+  ): Promise<void>;
 }
 
 /** Read-only call/write logs produced while the slot is mounted. */
@@ -3035,6 +3202,10 @@ export interface RenderedSlotInspectionState {
   readonly experimental_clipboardWrites: ExperimentalClipboardContent[];
   /** Every `experimental_showErrorToast()` call, in order. */
   readonly experimental_errorToasts: TestErrorToast[];
+  /** Every haptic the fake native shell played, in order. */
+  readonly experimental_nativeShellHaptics: ExperimentalNativeShellHapticKind[];
+  /** Every payload the fake native shell's share sheet received, in order. */
+  readonly experimental_nativeShellShares: ExperimentalNativeShellSharePayload[];
   /** Everything written through `useComposer()`. */
   readonly composer: ComposerLog;
 }
@@ -3484,6 +3655,7 @@ export function renderSlot<
     options.experimental_copyToClipboard,
   );
   const experimental_errorToasts = captureErrorToasts();
+  const nativeShellLog = captureNativeShell(options.experimental_nativeShell);
   const sidebarActions: PluginSidebarThreadActions = {
     open(threadId, openOptions) {
       sidebarActionCalls.push({
@@ -3961,6 +4133,13 @@ export function renderSlot<
     composerLog.textEffect = null;
     composerLog.inputLocked = false;
   };
+  const claimSlot = (): void => {
+    nativeShellLog.claim();
+  };
+  const releaseSlot = (): void => {
+    releaseComposerOwnership();
+    nativeShellLog.release();
+  };
   let pageTitle: ExperimentalPageTitle | null = null;
   const usePageTitle = registration.experimental_usePageTitle;
   function SlotPageTitle({ children }: { children: ReactNode }) {
@@ -3975,7 +4154,7 @@ export function renderSlot<
   }
   const renderSlotTree = (ui: ReactNode): ReactElement => (
     <SlotEnvContext.Provider value={env}>
-      <SlotLifecycleGuard onUnmount={releaseComposerOwnership}>
+      <SlotLifecycleGuard onMount={claimSlot} onUnmount={releaseSlot}>
         <SlotPageTitle>{ui}</SlotPageTitle>
       </SlotLifecycleGuard>
     </SlotEnvContext.Provider>
@@ -4014,6 +4193,11 @@ export function renderSlot<
           null,
         );
     });
+  };
+  const experimental_setNativeShellSafeArea = async (
+    insets: ExperimentalNativeShellSafeArea,
+  ): Promise<void> => {
+    await act(async () => nativeShellLog.setSafeArea(insets));
   };
   const setComposerText = async (text: string): Promise<void> => {
     await act(async () => commitComposerText(text));
@@ -4063,6 +4247,9 @@ export function renderSlot<
     sdkCalls,
     experimental_clipboardWrites,
     experimental_errorToasts,
+    experimental_nativeShellHaptics: nativeShellLog.haptics,
+    experimental_nativeShellShares: nativeShellLog.shares,
+    experimental_setNativeShellSafeArea,
     composer: composerLog,
     behavior: {
       experimental_invalidateRpc,
@@ -4070,6 +4257,7 @@ export function renderSlot<
       setRealtimeConnectionState,
       setComposerText,
       setComposerScope,
+      experimental_setNativeShellSafeArea,
     },
     inspection: {
       get experimental_pageTitle() {
@@ -4086,6 +4274,8 @@ export function renderSlot<
       sdkCalls,
       experimental_clipboardWrites,
       experimental_errorToasts,
+      experimental_nativeShellHaptics: nativeShellLog.haptics,
+      experimental_nativeShellShares: nativeShellLog.shares,
       composer: composerLog,
     },
     get experimental_pageTitle() {
