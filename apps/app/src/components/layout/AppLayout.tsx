@@ -130,6 +130,7 @@ import { useAppSettingsRouteMemory } from "@/hooks/useAppSettingsRouteMemory";
 import { useOpenNewThread } from "@/hooks/useOpenNewThread";
 import { BackToAppCommandHandler } from "./BackToAppCommandHandler";
 import { HistoryCommandHandlers } from "./HistoryCommandHandlers";
+import { NativeBackGestureReporter } from "./NativeBackGestureReporter";
 import { isNonImeKey } from "@bb/shared-ui/lib/ime-keyboard";
 import { getSettingsTargetPath } from "@/components/settings/settings-sections";
 
@@ -827,6 +828,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
                 <BackToAppCommandHandler routePath={backToAppRoutePath} />
               ) : null}
               <HistoryCommandHandlers />
+              <NativeBackGestureReporter />
               <AppLayoutSidebar
                 routeSidebar={routeSidebar}
                 isSettingsActive={isGlobalSettingsView}
