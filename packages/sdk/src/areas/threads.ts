@@ -249,11 +249,15 @@ export type ThreadMcpSignInCompleteResult = ThreadMcpSignInCompleteResponse;
 export interface ThreadMcpSignInStartArgs {
   threadId: string;
   server: string;
+  /** The provider's registration scope from the notice; omit for the default registration. */
+  scope?: string | null;
 }
 
 export interface ThreadMcpSignInCompleteArgs {
   threadId: string;
   server: string;
+  /** The provider's registration scope from the notice; omit for the default registration. */
+  scope?: string | null;
   callbackUrl?: string;
 }
 export type ThreadTabsUpdateResult = ThreadTabsResponse;
@@ -1398,7 +1402,7 @@ export function createThreadsArea(args: CreateSdkAreaArgs): ThreadsArea {
       return transport.readJson(
         transport.api.v1.threads[":id"]["mcp-sign-in"].start.$post({
           param: { id: input.threadId },
-          json: { server: input.server },
+          json: { server: input.server, scope: input.scope ?? null },
         }),
       );
     },
@@ -1408,6 +1412,7 @@ export function createThreadsArea(args: CreateSdkAreaArgs): ThreadsArea {
           param: { id: input.threadId },
           json: {
             server: input.server,
+            scope: input.scope ?? null,
             ...(input.callbackUrl === undefined
               ? {}
               : { callbackUrl: input.callbackUrl }),
