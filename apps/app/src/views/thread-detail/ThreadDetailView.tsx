@@ -49,6 +49,7 @@ import { ThreadTimelineLoadingSkeleton } from "@/components/thread/timeline/Thre
 import { HEADER_ICON_BUTTON_CLASS } from "@/components/layout/AppPageHeader";
 import type {
   JsonValue,
+  PluginThreadActionEntry,
   PluginThreadActionsInlineItem,
 } from "@get-bb/plugin-sdk";
 import { ThreadActionsMenu } from "@/components/thread/ThreadActionsMenu";
@@ -191,7 +192,6 @@ import { NativeGlassHeaderOverlay } from "./NativeGlassHeaderOverlay";
 import { NativeGlassThreadMenu } from "@/components/thread/NativeGlassThreadMenu";
 import {
   NATIVE_CHROME_PLACEHOLDER_CLASS,
-  NATIVE_CHROME_PLACEHOLDER_PROPS,
   useNativeGlassChrome,
 } from "@/lib/native-chrome";
 import { PaneThreadActionCommandHandler } from "./PaneThreadActionCommandHandler";
@@ -215,6 +215,17 @@ interface ThreadDetailViewPaneProps extends ThreadRoutePathArgs {
 type ThreadDetailViewProps =
   | ThreadDetailViewPageProps
   | ThreadDetailViewPaneProps;
+
+function headerActionMenuItem({
+  key,
+  action,
+}: PluginThreadActionEntry): PluginThreadActionsInlineItem {
+  return {
+    key,
+    group: THREAD_HEADER_ACTIONS_GROUP,
+    action: { ...action, run: () => action.run() },
+  };
+}
 
 function buildOpenTargetMenuItemLabel(target: WorkspaceOpenTarget): string {
   return `Open in ${target.label}`;
@@ -1303,23 +1314,32 @@ function ThreadDetailViewInternal(
             <NativeGlassThreadMenu
               thread={thread}
               inline={
-                includeResponsiveActions ? responsiveWorkspaceActions : []
+                includeResponsiveActions
+                  ? [
+                      ...responsiveWorkspaceActions,
+                      ...headerActions.map(headerActionMenuItem),
+                    ]
+                  : []
               }
               requestRename={requestRename}
-            >
-              {(slotRef) => (
+              onCloseAutoFocus={onCloseAutoFocus}
+              trigger={(triggerProps) => (
                 <Button
-                  ref={slotRef}
-                  {...NATIVE_CHROME_PLACEHOLDER_PROPS}
+                  {...triggerProps}
                   type="button"
                   variant="ghost"
                   size="icon"
                   className={cn(
+                    triggerProps.className,
                     "rounded-md p-0",
                     HEADER_ICON_BUTTON_CLASS,
                     NATIVE_CHROME_PLACEHOLDER_CLASS,
                   )}
                   aria-label="Thread actions"
+                  onClick={(event) => {
+                    triggerProps.onClick?.(event);
+                    event.stopPropagation();
+                  }}
                 >
                   <Icon
                     name="MoreHorizontal"
@@ -1327,7 +1347,7 @@ function ThreadDetailViewInternal(
                   />
                 </Button>
               )}
-            </NativeGlassThreadMenu>
+            />
           ) : (
             <ThreadActionsMenu
               thread={thread}
@@ -1359,13 +1379,7 @@ function ThreadDetailViewInternal(
                 includeResponsiveActions
                   ? [
                       ...responsiveWorkspaceActions,
-                      ...headerActions.map(
-                        ({ key, action }): PluginThreadActionsInlineItem => ({
-                          key,
-                          group: THREAD_HEADER_ACTIONS_GROUP,
-                          action: { ...action, run: () => action.run() },
-                        }),
-                      ),
+                      ...headerActions.map(headerActionMenuItem),
                     ]
                   : []
               }
