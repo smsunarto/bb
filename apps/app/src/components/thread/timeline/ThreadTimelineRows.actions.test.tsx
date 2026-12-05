@@ -151,6 +151,7 @@ function SameThreadSearchNavigationHarness() {
         Open search match
       </button>
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         initialExpanded={new Set(["turn_with_match"])}
         threadId="thr_main"
         timelineRows={[
@@ -200,6 +201,7 @@ function EditActionAvailabilityHarness({
   ]);
   return (
     <ThreadTimelineRows
+      incomingMessageDisplay="full"
       timelineRows={rows}
       onEditMessage={onEditMessage}
       threadRuntimeDisplayStatus="active"
@@ -245,6 +247,7 @@ function SearchOlderRowsHarness({
 
   return (
     <ThreadTimelineRows
+      incomingMessageDisplay="full"
       threadId="thr_main"
       timelineRows={rows}
       hasOlderTimelineRows={!loadedOlderRows}
@@ -271,6 +274,7 @@ function SearchOlderRowsFailedLoadHarness({
         {isLoadingOlderRows ? "loading" : "idle"}
       </span>
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_main"
         timelineRows={[
           conversationRow({
@@ -352,6 +356,7 @@ describe("ThreadTimelineRows actions", () => {
     const { container } = renderWithRouter(
       <PluginComposerHostProvider value={testComposer("thread-1").host}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           timelineRows={[
             conversationRow({
               id: "earlier_agent_message",
@@ -409,6 +414,7 @@ describe("ThreadTimelineRows actions", () => {
   it("does not offer edit for a steer request", () => {
     const markup = toMarkup(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         timelineRows={[
           conversationRow({
             role: "user",
@@ -431,6 +437,7 @@ describe("ThreadTimelineRows actions", () => {
   it("does not offer edit for one bubble in a grouped request", () => {
     const markup = toMarkup(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         timelineRows={[
           conversationRow({
             role: "user",
@@ -454,6 +461,7 @@ describe("ThreadTimelineRows actions", () => {
     const onEditMessage = vi.fn();
     renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         timelineRows={[
           conversationRow({
             role: "user",
@@ -516,6 +524,7 @@ describe("ThreadTimelineRows actions", () => {
       renderWithRouter(
         <PluginComposerHostProvider value={composer.host}>
           <ThreadTimelineRows
+            incomingMessageDisplay="full"
             timelineRows={[
               conversationRow({
                 role,
@@ -568,6 +577,7 @@ describe("ThreadTimelineRows actions", () => {
       const { container } = renderWithRouter(
         <PluginComposerHostProvider value={composer.host}>
           <ThreadTimelineRows
+            incomingMessageDisplay="full"
             timelineRows={[
               conversationRow({ role: "assistant", text: markdown }),
             ]}
@@ -615,6 +625,7 @@ describe("ThreadTimelineRows actions", () => {
     renderWithRouter(
       <PluginComposerHostProvider value={testComposer().host}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           timelineRows={[conversationRow({ role: "assistant", text })]}
           threadRuntimeDisplayStatus="idle"
         />
@@ -655,6 +666,7 @@ describe("ThreadTimelineRows actions", () => {
     renderWithRouter(
       <PluginComposerHostProvider value={composer.host}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           timelineRows={[
             conversationRow({
               id: "earlier_selection_row",
@@ -707,6 +719,7 @@ describe("ThreadTimelineRows actions", () => {
     renderWithRouter(
       <PluginComposerHostProvider value={composer.host}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           timelineRows={[
             conversationRow({
               role: "assistant",
@@ -749,6 +762,7 @@ describe("ThreadTimelineRows actions", () => {
 
     const { container } = renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_side_chat"
         timelineRows={[
           conversationRow({
@@ -790,6 +804,7 @@ describe("ThreadTimelineRows actions", () => {
 
     const { container } = renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_main"
         timelineRows={[
           turnRow({
@@ -861,6 +876,7 @@ describe("ThreadTimelineRows actions", () => {
 
     const view = renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_main"
         timelineRows={[
           conversationRow({
@@ -1046,6 +1062,7 @@ describe("ThreadTimelineRows actions", () => {
     const { container } = renderWithRouter(
       <AppNavigationHostProvider capabilities={{ panel }}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           threadId="thr_main"
           timelineRows={[
             conversationRow({
@@ -1126,6 +1143,7 @@ describe("ThreadTimelineRows actions", () => {
     );
     renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         timelineRows={[
           conversationRow({
             role: "assistant",
@@ -1161,6 +1179,7 @@ describe("ThreadTimelineRows actions", () => {
     );
     renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_main"
         timelineRows={[
           conversationRow({
@@ -1189,6 +1208,7 @@ describe("ThreadTimelineRows actions", () => {
     const run = vi.fn();
     renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_main"
         timelineRows={[
           conversationRow({
@@ -1260,6 +1280,7 @@ describe("ThreadTimelineRows actions", () => {
     );
     renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_main"
         timelineRows={[
           {
@@ -1316,6 +1337,7 @@ describe("ThreadTimelineRows actions", () => {
     );
     const { container } = renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_main"
         timelineRows={[
           conversationRow({
@@ -1375,6 +1397,7 @@ describe("ThreadTimelineRows actions", () => {
             supportsFork={supportsFork}
           />
           <ThreadTimelineRows
+            incomingMessageDisplay="full"
             threadId="thr_main"
             timelineRows={[
               conversationRow({
@@ -1430,6 +1453,7 @@ describe("ThreadTimelineRows actions", () => {
       <PluginActionContextProvider>
         <PluginComposerHostProvider value={testComposer("thr_main").host}>
           <ThreadTimelineRows
+            incomingMessageDisplay="full"
             threadId="thr_main"
             timelineRows={[
               conversationRow({
@@ -1498,6 +1522,7 @@ describe("ThreadTimelineRows actions", () => {
         <MemoryRouter>
           <PluginComposerHostProvider value={host}>
             <ThreadTimelineRows
+              incomingMessageDisplay="full"
               threadId="thr_main"
               timelineRows={rows}
               threadRuntimeDisplayStatus="idle"
@@ -1564,6 +1589,7 @@ describe("ThreadTimelineRows actions", () => {
     const { container } = renderWithRouter(
       <PluginComposerHostProvider value={testComposer("thr_main").host}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           threadId="thr_main"
           projectId="proj_main"
           timelineRows={[
@@ -1627,6 +1653,7 @@ describe("ThreadTimelineRows actions", () => {
     renderWithRouter(
       <PluginComposerHostProvider value={composer.host}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           threadId="thr_main"
           timelineRows={[
             conversationRow({
@@ -1695,6 +1722,7 @@ describe("ThreadTimelineRows actions", () => {
     );
     const view = renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_main"
         timelineRows={[conversationRow({ role: "assistant", text: "Hi." })]}
         threadRuntimeDisplayStatus="idle"
@@ -1740,6 +1768,7 @@ describe("ThreadTimelineRows actions", () => {
     renderWithRouter(
       <PluginComposerHostProvider value={testComposer("thr_main").host}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           threadId="thr_main"
           timelineRows={[
             conversationRow({
@@ -1811,6 +1840,7 @@ describe("ThreadTimelineRows actions", () => {
 
     renderWithRouter(
       <ThreadTimelineRows
+        incomingMessageDisplay="full"
         threadId="thr_main"
         timelineRows={[
           conversationRow({
@@ -1925,6 +1955,7 @@ describe("ThreadTimelineRows shared message column width", () => {
     const { container } = renderWithRouter(
       <PluginComposerHostProvider value={testComposer("thread-1").host}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           timelineRows={[
             conversationRow({
               id: "earlier_agent_message",
@@ -2003,6 +2034,7 @@ describe("ThreadTimelineRows shared message column width", () => {
     const { container } = renderWithRouter(
       <PluginComposerHostProvider value={testComposer("thread-1").host}>
         <ThreadTimelineRows
+          incomingMessageDisplay="full"
           timelineRows={[
             conversationRow({
               id: "earlier_agent_message",

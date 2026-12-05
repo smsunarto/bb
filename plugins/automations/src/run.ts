@@ -226,7 +226,11 @@ async function reuseTargetThreadForRun(
       automationId: args.automation.id,
       prompt: args.execution.prompt,
     }),
-    { mode: "steer-if-active", permissionMode: args.execution.permissionMode },
+    {
+      mode: "steer-if-active",
+      permissionMode: args.execution.permissionMode,
+      presentation: "notification",
+    },
   );
 }
 

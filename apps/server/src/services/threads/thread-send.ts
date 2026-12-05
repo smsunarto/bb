@@ -1,3 +1,4 @@
+import type { ThreadMessagePresentation } from "@bb/domain";
 import { getEnvironment, getThread } from "@bb/db";
 import type { DbConnection, DbTransaction, EnvironmentRow } from "@bb/db";
 import type {
@@ -105,6 +106,7 @@ interface SendThreadMessageArgs {
     onCommandSettled?: () => void | Promise<void>;
   };
   originPluginId: string | null;
+  presentation: ThreadMessagePresentation;
   payload: SendThreadMessagePayload;
   senderUserId: string | null;
   systemNotice?: QueuedMessageSystemNotice;
@@ -160,6 +162,7 @@ interface AppendAndQueueSendThreadMessageArgs {
   input: PromptInput[];
   inputGroups?: PromptInput[][];
   originPluginId: string | null;
+  presentation: ThreadMessagePresentation;
   queueInTransaction: SendThreadMessageQueueRequest;
   requestId: ClientTurnRequestId;
   senderThreadId: string | null;
@@ -409,6 +412,7 @@ export function appendAndQueueSendThreadMessageInTransaction({
   input,
   inputGroups,
   originPluginId,
+  presentation,
   queueInTransaction,
   requestId,
   senderThreadId,
@@ -435,6 +439,7 @@ export function appendAndQueueSendThreadMessageInTransaction({
             execution,
             initiator,
             originPluginId,
+            presentation,
             senderThreadId,
             senderUserId,
             ...(systemNotice !== undefined
@@ -659,6 +664,7 @@ async function sendThreadMessageWithoutContextClear(
     input,
     inputGroups,
     originPluginId: args.originPluginId,
+    presentation: args.presentation,
     ...(args.retryOf !== undefined ? { retryOf: args.retryOf } : {}),
     senderThreadId,
     senderUserId: args.senderUserId,
@@ -769,6 +775,7 @@ async function sendThreadMessageWithoutContextClear(
     input,
     inputGroups,
     originPluginId: args.originPluginId,
+    presentation: args.presentation,
     queueInTransaction: ({ tx }) => ({
       lifecycle: recordSentTurnRequestInTransaction(
         { db: tx, hub: deps.hub, logger: deps.logger },
