@@ -290,34 +290,9 @@ describe("InlineVisDirective", () => {
     expect(slot.queryByRole("button")).toBeNull();
     expect(slot.queryByText("inline-vis")).toBeNull();
 
-    const open = slot.getByRole("link", {
-      name: "Open charts/demo file.html in sidebar",
-    });
-    expect(frameBox(iframe).contains(open)).toBe(true);
-    expect(frameBox(iframe).classList.contains("group/inline-vis")).toBe(true);
-    expect(open.parentElement?.className).toContain("opacity-0");
-    expect(open.parentElement?.className).toContain(
-      "group-hover/inline-vis:opacity-100",
-    );
-    expect(open.parentElement?.className).toContain("focus-within:opacity-100");
-    expect(open.parentElement?.className).toContain(
-      "pointer-coarse:opacity-100",
-    );
-    fireEvent.click(open);
-    expect(slot.navigateCalls).toEqual([
-      {
-        method: "experimental_openFilePreview",
-        options: {
-          target: {
-            kind: "workspace",
-            environmentId: "env_1",
-            path: "charts/demo file.html",
-          },
-          location: null,
-          opener: "page",
-        },
-      },
-    ]);
+    fireEvent.mouseOver(iframe);
+    expect(slot.queryByRole("link")).toBeNull();
+    expect(Array.from(frameBox(iframe).children)).toEqual([iframe]);
     expect(slot.rpcCalls).toEqual([
       {
         method: "preparePreview",
@@ -330,7 +305,7 @@ describe("InlineVisDirective", () => {
     ]);
   });
 
-  it("opens a thread-storage preview through its thread-storage target", async () => {
+  it("renders a thread-storage HTML file without a hover action", async () => {
     const slot = renderSlot(
       app.messageDirectives[0]!,
       directiveProps({
@@ -368,48 +343,23 @@ describe("InlineVisDirective", () => {
     expect(iframe.getAttribute("srcdoc")).toContain(
       `<base href="${window.location.origin}/api/v1/threads/thr_1/thread-storage/files/reports/result%20file.html">`,
     );
-    fireEvent.click(
-      slot.getByRole("link", {
-        name: "Open reports/result file.html in sidebar",
-      }),
-    );
-    expect(slot.navigateCalls).toEqual([
-      {
-        method: "experimental_openFilePreview",
-        options: {
-          target: {
-            kind: "thread-storage",
-            threadId: "thr_1",
-            path: "reports/result file.html",
-          },
-          location: null,
-          opener: "page",
-        },
-      },
-    ]);
+    fireEvent.mouseOver(iframe);
+    expect(slot.queryByRole("link")).toBeNull();
+    expect(Array.from(frameBox(iframe).children)).toEqual([iframe]);
   });
 
-  it("leaves modified clicks on the open action to the browser so they open the page itself", async () => {
+  it("keeps the Markdown file label, copy and sidebar actions", async () => {
     const slot = renderSlot(
       app.messageDirectives[0]!,
-      directiveProps({ file: "demo.html" }),
-      { rpc: { preparePreview: () => htmlPreview("demo.html") } },
+      directiveProps({ file: "notes.md" }),
+      { rpc: { preparePreview: () => markdownPreview("notes.md", "# Notes") } },
     );
-
-    const open = await slot.findByRole("link", {
-      name: "Open demo.html in sidebar",
-    });
-    expect(open.getAttribute("href")).toBe(
-      "/api/v1/environments/env_1/files/demo.html",
+    await slot.findByTestId("bb-markdown");
+    expect(slot.getByText("notes.md")).toBeTruthy();
+    expect(slot.getByRole("button", { name: "Copy notes.md" })).toBeTruthy();
+    fireEvent.click(
+      slot.getByRole("button", { name: "Open notes.md in sidebar" }),
     );
-    expect(open.getAttribute("target")).toBe("_blank");
-    expect(fireEvent.click(open, { metaKey: true })).toBe(true);
-    expect(fireEvent.click(open, { ctrlKey: true })).toBe(true);
-    expect(fireEvent.click(open, { shiftKey: true })).toBe(true);
-    expect(fireEvent.click(open, { button: 1 })).toBe(true);
-    expect(slot.navigateCalls).toEqual([]);
-
-    expect(fireEvent.click(open)).toBe(false);
     expect(slot.navigateCalls).toEqual([
       {
         method: "experimental_openFilePreview",
@@ -417,10 +367,9 @@ describe("InlineVisDirective", () => {
           target: {
             kind: "workspace",
             environmentId: "env_1",
-            path: "demo.html",
+            path: "notes.md",
           },
           location: null,
-          opener: "page",
         },
       },
     ]);
@@ -619,6 +568,17 @@ describe("InlineVisFence", () => {
     expect(slot.getByTestId("original")).toBeTruthy();
     expect(slot.container.querySelector("iframe")).toBeNull();
     expect(slot.queryByRole("status")).toBeNull();
+  });
+
+  it("toggles the fence source from the frame", async () => {
+    const slot = renderSlot(app.codeFenceRenderers[0]!, fenceProps());
+    const iframe = await findFrame(slot);
+    const show = slot.getByRole("button", { name: "Show source" });
+    expect(frameBox(iframe).contains(show)).toBe(true);
+    fireEvent.click(show);
+    expect(slot.getByTestId("original")).toBeTruthy();
+    fireEvent.click(slot.getByRole("button", { name: "Hide source" }));
+    expect(slot.queryByTestId("original")).toBeNull();
   });
 
   it("resizes to the height its own page reports and remembers it per message fence", async () => {

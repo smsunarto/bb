@@ -93,9 +93,9 @@ Rules:
 - Incomplete streaming syntax stays literal until the closing `}` arrives, so
   emit a complete directive in one piece when possible.
 
-An HTML file shows a button on hover that opens it in the sidebar. A Markdown
-file shows in a card with its file name, a copy button, and the same open
-action. A long document shows a preview with a "Show more" control.
+A Markdown file appears in a card with its file name and buttons to copy the
+Markdown and open the file in the sidebar. A long document shows a preview
+with a "Show more" control.
 
 ## Laying out an HTML page
 

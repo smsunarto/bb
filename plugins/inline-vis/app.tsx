@@ -14,7 +14,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
 import { observeSharedResize } from "@/lib/shared-resize-observer";
@@ -289,75 +288,8 @@ function MarkdownDocument({
   );
 }
 
-const FRAME_OPEN_ACTION_CLASS =
+const FENCE_SOURCE_ACTION_CLASS =
   "flex size-6 cursor-pointer items-center justify-center rounded-md border border-border bg-background/90 text-muted-foreground shadow-xs transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
-
-function isModifiedClick(event: ReactMouseEvent<HTMLAnchorElement>): boolean {
-  return (
-    event.button !== 0 ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey
-  );
-}
-
-function newPageClickHint(): string {
-  const platform = typeof navigator === "undefined" ? "" : navigator.platform;
-  return /Mac|iPhone|iPad/.test(platform) ? "⌘-click" : "Ctrl-click";
-}
-
-function OpenPreviewAction({
-  file,
-  pageUrl,
-  onOpenPreview,
-  icon,
-  className,
-}: {
-  file: string;
-  pageUrl: string | null;
-  onOpenPreview: () => void;
-  icon: "PanelRight" | "Maximize2";
-  className: string;
-}) {
-  const glyph = (
-    <Icon
-      name={icon}
-      aria-hidden
-      className={pageUrl === null ? "size-3.5" : "size-3"}
-    />
-  );
-  if (pageUrl === null) {
-    return (
-      <button
-        type="button"
-        aria-label={`Open ${file} in sidebar`}
-        title="Open in sidebar"
-        className={className}
-        onClick={onOpenPreview}
-      >
-        {glyph}
-      </button>
-    );
-  }
-  return (
-    <a
-      href={pageUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`Open ${file} in sidebar`}
-      title={`Open in sidebar\n${newPageClickHint()} to open in the browser`}
-      className={className}
-      onClick={(event) => {
-        if (event.defaultPrevented || isModifiedClick(event)) return;
-        event.preventDefault();
-        onOpenPreview();
-      }}
-    >
-      {glyph}
-    </a>
-  );
-}
 
 const FRAME_HEIGHTS_STORAGE_KEY = "bb.inline-vis.frame-heights.v1";
 
@@ -506,7 +438,7 @@ function HtmlFrame({
   baseHref: string;
   heightKey: string;
   requested: number | null;
-  action: ReactNode;
+  action?: ReactNode;
 }) {
   const [contentHeight, setContentHeight] = useState<number>();
   const height = frameHeight({
@@ -519,7 +451,7 @@ function HtmlFrame({
     <WideBlock fit="fill" className="my-2">
       <div
         data-inline-vis-frame=""
-        className="group/inline-vis relative"
+        className={action ? "group/inline-vis relative" : undefined}
         style={{ height }}
       >
         <ThemedFrame
@@ -531,9 +463,11 @@ function HtmlFrame({
             setContentHeight(reported);
           }}
         />
-        <div className="absolute right-2 top-2 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/inline-vis:opacity-100 pointer-coarse:opacity-100">
-          {action}
-        </div>
+        {action ? (
+          <div className="absolute right-2 top-2 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover/inline-vis:opacity-100 pointer-coarse:opacity-100">
+            {action}
+          </div>
+        ) : null}
       </div>
     </WideBlock>
   );
@@ -703,14 +637,6 @@ function InlineVisDirective({
     );
   }
 
-  const openPreview = () => {
-    navigate.openFilePreview({
-      target: state.target,
-      location: null,
-      ...(state.kind === "html" ? { opener: PAGE_OPENER_ID } : {}),
-    });
-  };
-
   if (state.kind === "html") {
     return (
       <HtmlFrame
@@ -720,15 +646,6 @@ function InlineVisDirective({
         baseHref={new URL(state.url, window.location.href).href}
         heightKey={state.sha256}
         requested={requestedHeight}
-        action={
-          <OpenPreviewAction
-            file={state.file}
-            pageUrl={state.url}
-            onOpenPreview={openPreview}
-            icon="Maximize2"
-            className={FRAME_OPEN_ACTION_CLASS}
-          />
-        }
       />
     );
   }
@@ -740,13 +657,17 @@ function InlineVisDirective({
       previewHeight={requestedHeight ?? DOCUMENT_PREVIEW_HEIGHT_PX}
       rememberKey={cacheKey}
       actions={
-        <OpenPreviewAction
-          file={state.file}
-          pageUrl={null}
-          onOpenPreview={openPreview}
-          icon="PanelRight"
+        <button
+          type="button"
+          aria-label={`Open ${state.file} in sidebar`}
+          title="Open in sidebar"
           className={DOCUMENT_ACTION_CLASS}
-        />
+          onClick={() =>
+            navigate.openFilePreview({ target: state.target, location: null })
+          }
+        >
+          <Icon name="PanelRight" aria-hidden className="size-3.5" />
+        </button>
       }
     >
       <Markdown
@@ -796,7 +717,7 @@ function InlineVisFence({
             aria-pressed={sourceShown}
             aria-label={sourceLabel}
             title={sourceLabel}
-            className={FRAME_OPEN_ACTION_CLASS}
+            className={FENCE_SOURCE_ACTION_CLASS}
             onClick={() => setSourceShown(!sourceShown)}
           >
             <Icon name="Code" aria-hidden className="size-3" />
